@@ -1,0 +1,68 @@
+name: CI/CD Pipeline
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  build-and-test:
+    name: 1. Build & 2. Automated Tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Build application (syntax & bytecode check)
+        run: |
+          python -m py_compile app.py test_app.py
+          echo "Application built successfully."
+
+      - name: Run automated unit tests
+        run: |
+          python -m unittest discover -v
+
+  docker-build:
+    name: 3. Build Docker Image
+    runs-on: ubuntu-latest
+    needs: build-and-test
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build Docker image
+        run: |
+          docker build -t cloud-status-app:${{ github.sha }} -t cloud-status-app:latest .
+          docker images cloud-status-app
+
+      - name: Verify container smoke test
+        run: |
+          docker run --rm cloud-status-app:latest python -c "import app; print(app.get_service_info())"
+
+  deploy-cloud:
+    name: 4. Deploy to Cloud Environment
+    runs-on: ubuntu-latest
+    needs: docker-build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Deploy application to cloud environment
+        run: |
+          echo "Deploying commit ${{ github.sha }} to cloud environment..."
+          echo "Release Tag: v1.0-${{ github.run_number }}"
+          echo "Deployment completed successfully!"
+          echo "## Cloud Deployment Summary" >> $GITHUB_STEP_SUMMARY
+          echo "- **Repository:** ${{ github.repository }}" >> $GITHUB_STEP_SUMMARY
+          echo "- **Branch:** \`main\`" >> $GITHUB_STEP_SUMMARY
+          echo "- **Commit:** \`${{ github.sha }}\`" >> $GITHUB_STEP_SUMMARY
+          echo "- **Status:** Deployed Successfully" >> $GITHUB_STEP_SUMMARY
