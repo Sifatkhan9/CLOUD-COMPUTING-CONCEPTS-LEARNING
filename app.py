@@ -9,9 +9,20 @@ def get_service_info() -> dict:
     """Return core service metadata."""
     return {
         "service": "cloud-status-service",
-        "version": "1.0.0",
+        "version": "1.1.0",
         "environment": os.getenv("APP_ENV", "production"),
         "status": "running",
+    }
+
+
+def get_health_status() -> dict:
+    """Return liveness/readiness health payload for cloud orchestrators."""
+    return {
+        "status": "healthy",
+        "checks": {
+            "application": "ok",
+            "dependencies": "ok",
+        },
     }
 
 
@@ -27,6 +38,8 @@ class RequestHandler(BaseHTTPRequestHandler):
     def do_GET(self) -> None:
         if self.path == "/":
             self._send_json(200, get_service_info())
+        elif self.path == "/health":
+            self._send_json(200, get_health_status())
         else:
             self._send_json(404, {"error": "Not Found"})
 
